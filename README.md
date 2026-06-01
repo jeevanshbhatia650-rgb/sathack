@@ -63,7 +63,7 @@ OFFDOCK restricts LLM usage strictly to **structured proposal generation** acros
 2. **Closed-World Pydantic Validation (`extra="forbid", strict=True`)**:
    In [manager/graph/client.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/client.py), raw model output is parsed against either the target Pydantic contract (`ExecutionPlan`, `ContainerizationResult`, `RecoveryDecision`) or the refusal contract (`AgentError`). Any extraneous key, type coercion, or schema deviation immediately raises a validation error.
 3. **First-Class Refusal Contract (`AgentError`)**:
-   Instead of guessing missing commands or fabricating base images, every system prompt ([prompts/planner.txt](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/prompts/planner.txt), [prompts/containerizer.txt](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/prompts/containerizer.txt), [prompts/recovery.txt](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/prompts/recovery.txt)) instructs the LLM to emit an `AgentError` (`error: "missing_evidence" | "invalid_proposal" | "unrepairable"`, `reason`, `missing_facts[]`) whenever repository facts are insufficient.
+   Instead of guessing missing commands or fabricating base images, every system prompt ([prompts/planner.txt](prompts/planner.txt), [prompts/containerizer.txt](prompts/containerizer.txt), [prompts/recovery.txt](prompts/recovery.txt)) instructs the LLM to emit an `AgentError` (`error: "missing_evidence" | "invalid_proposal" | "unrepairable"`, `reason`, `missing_facts[]`) whenever repository facts are insufficient.
 4. **Separation of Proposal vs. Policy**:
    LLMs **never** compute RAM headroom, **never** bypass the Dockerfile security gate, **never** invent shell commands outside the repository scan report, and **never** approve their own retry budgets. Every LLM output passes through a deterministic Python verifier before any state transition occurs.
 
@@ -73,7 +73,7 @@ OFFDOCK restricts LLM usage strictly to **structured proposal generation** acros
 
 OFFDOCK coordinates **four specialized agents** plus a **deterministic pre-agent repository scanner**:
 
-### 3.0 Pre-Agent Stage: Read-Only Repository Scanner ([orchestrator/repo_scanner.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/repo_scanner.py))
+### 3.0 Pre-Agent Stage: Read-Only Repository Scanner ([orchestrator/repo_scanner.py](orchestrator/repo_scanner.py))
 Before any LLM is invoked, `scan()` inspects each submitted GitHub repository over HTTPS using the GitHub REST API:
 - Resolves the target branch (`main` by default) to an immutable **40-character lowercase hexadecimal commit SHA** (`^[a-f0-9]{40}$`).
 - Fetches repository manifests (`Dockerfile`, `package.json`, `pyproject.toml`, `requirements.txt`, `.env.example`, `README.md`) without executing untrusted code.
@@ -81,9 +81,9 @@ Before any LLM is invoked, `scan()` inspects each submitted GitHub repository ov
 
 ---
 
-### 3.1 Agent 1: The Planner Agent ([orchestrator/agents/planner.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/planner.py) & [manager/graph/planner.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/planner.py))
-- **System Prompt**: [prompts/planner.txt](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/prompts/planner.txt)
-- **Wire Contract**: [contracts/plan.schema.json](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/contracts/plan.schema.json) (`ExecutionPlan` containing `TaskNode` objects)
+### 3.1 Agent 1: The Planner Agent ([orchestrator/agents/planner.py](orchestrator/agents/planner.py) & [manager/graph/planner.py](manager/graph/planner.py))
+- **System Prompt**: [prompts/planner.txt](prompts/planner.txt)
+- **Wire Contract**: [contracts/plan.schema.json](contracts/plan.schema.json) (`ExecutionPlan` containing `TaskNode` objects)
 - **Role**: Translates the user's natural-language prompt and the list of `RepositoryReport` snapshots into a minimal, topologically ordered task graph.
 - **Task Classification Rules**:
   - `task_type = "batch"`: Finite jobs (scrapers, ETL scripts, test runners, aggregators) that run to completion (`Exit 0`) and emit structured NDJSON/stdout records.
@@ -97,9 +97,9 @@ Before any LLM is invoked, `scan()` inspects each submitted GitHub repository ov
 
 ---
 
-### 3.2 Agent 2: The 3-Tier Containerizer Agent ([orchestrator/agents/containerizer.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/containerizer.py) & [manager/graph/containerizer.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/containerizer.py))
-- **System Prompt**: [prompts/containerizer.txt](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/prompts/containerizer.txt)
-- **Wire Contract**: [contracts/containerization.schema.json](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/contracts/containerization.schema.json) (`ContainerizationResult`)
+### 3.2 Agent 2: The 3-Tier Containerizer Agent ([orchestrator/agents/containerizer.py](orchestrator/agents/containerizer.py) & [manager/graph/containerizer.py](manager/graph/containerizer.py))
+- **System Prompt**: [prompts/containerizer.txt](prompts/containerizer.txt)
+- **Wire Contract**: [contracts/containerization.schema.json](contracts/containerization.schema.json) (`ContainerizationResult`)
 - **Role**: Produces a hardened container build specification for each scheduled `TaskNode` using a **3-tier zero-waste cascade**:
   1. **Tier 0 — Verified Root `Dockerfile` Reuse (0 LLM Tokens)**:
      If the repository already contains a root `Dockerfile`, no stdio MCP bridge is required, and no prior build attempt failed, OFFDOCK runs `security_gate(existing)`. If it passes, the existing `Dockerfile` and its `EXPOSE` port are used immediately.
@@ -112,9 +112,9 @@ Before any LLM is invoked, `scan()` inspects each submitted GitHub repository ov
 
 ---
 
-### 3.3 Agent 3: The Runtime Recovery Agent ([orchestrator/agents/recovery.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/recovery.py) & [manager/graph/recovery.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/recovery.py))
-- **System Prompt**: [prompts/recovery.txt](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/prompts/recovery.txt)
-- **Wire Contract**: [contracts/recovery.schema.json](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/contracts/recovery.schema.json) (`RecoveryDecision`)
+### 3.3 Agent 3: The Runtime Recovery Agent ([orchestrator/agents/recovery.py](orchestrator/agents/recovery.py) & [manager/graph/recovery.py](manager/graph/recovery.py))
+- **System Prompt**: [prompts/recovery.txt](prompts/recovery.txt)
+- **Wire Contract**: [contracts/recovery.schema.json](contracts/recovery.schema.json) (`RecoveryDecision`)
 - **Role**: Diagnoses container runtime failures (`exit_code != 0`, `oom_killed`, readiness timeout, or worker disconnect) and selects one of five actions: `INCREASE_MEMORY`, `RETRY_SAME_WORKER`, `REROUTE_WORKER`, `PATCH_RUNTIME`, or `ABORT`.
 - **Hybrid Deterministic + LLM Execution**:
   - **Deterministic OOM Fast-Path**: When the worker's Docker daemon confirms `oom_killed == True` (`Exit 137`) and `ram_mb < 4096` with `retries < 2`, `recover()` deterministically computes `new_est_ram_mb = min(4096, ceil(ram_mb * 1.5))` and returns `INCREASE_MEMORY` without burning an LLM call.
@@ -123,7 +123,7 @@ Before any LLM is invoked, `scan()` inspects each submitted GitHub repository ov
 
 ---
 
-### 3.4 Agent 4: The Outbound Sandboxed Worker Agent ([node_agent/node_cli_agent.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/node_agent/node_cli_agent.py))
+### 3.4 Agent 4: The Outbound Sandboxed Worker Agent ([node_agent/node_cli_agent.py](node_agent/node_cli_agent.py))
 - **Role**: Autonomous execution daemon running on peer laptops, Linux VMs, or E2B cloud sandboxes.
 - **Capabilities**:
   - Establishes an outbound authenticated WebSocket tunnel (`WSS /ws/node/{node_id}`) to the Orchestrator so workers behind campus NAT or firewalls require zero inbound port forwarding.
@@ -149,7 +149,7 @@ To keep $T_{\text{dispatch\_rpc}}$ negligible, heartbeats are capped strictly be
 ---
 
 ### 4.2 Kahn's Topological Wave-Front Decomposition & Cycle Detection (`kahn_waves`)
-Implemented in [orchestrator/agents/planner.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/planner.py#L6-L20) and [manager/graph/planner.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/planner.py#L6-L44):
+Implemented in [orchestrator/agents/planner.py](orchestrator/agents/planner.py#L6-L20) and [manager/graph/planner.py](manager/graph/planner.py#L6-L44):
 
 Given a directed dependency graph $G = (V, E)$ where $(u, v) \in E$ means task $v$ depends on parent task $u$ ($u \in \text{depends\_on}(v)$):
 
@@ -202,7 +202,7 @@ All capacity updates, reservations, and releases execute inside a single `asynci
 ---
 
 ### 4.5 Deterministic AST/Regex Dockerfile Security Gate (`security_gate`)
-Implemented in [orchestrator/agents/containerizer.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/containerizer.py#L6-L18):
+Implemented in [orchestrator/agents/containerizer.py](orchestrator/agents/containerizer.py#L6-L18):
 
 Every candidate `Dockerfile` (whether from a repo, Redis cache, or the Containerizer LLM) must pass five deterministic checks before dispatch:
 1. **Line-Continuation Normalization**: Collapses backslash-escaped newlines (`\\\s*\n`) into single logical lines so split tokens cannot evade inspection.
@@ -214,7 +214,7 @@ Every candidate `Dockerfile` (whether from a repo, Redis cache, or the Container
 ---
 
 ### 4.6 OOM (`Exit 137`) Geometric Memory Scaling & Bounded Retry Automaton
-Implemented in [orchestrator/agents/recovery.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/recovery.py):
+Implemented in [orchestrator/agents/recovery.py](orchestrator/agents/recovery.py):
 
 When a container fails at attempt $r \in \{0, 1\}$ with kernel-confirmed `oom_killed = True`:
 
@@ -247,7 +247,7 @@ $$K(\text{namespace}, x) = \texttt{prefix}(\text{namespace}) \,\Vert\, \text{SHA
 ---
 
 ### 4.8 Cryptographic Node Pairing, Hardened Sandbox & Reverse Tunnel Proxy
-Implemented in [orchestrator/main.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/main.py), [orchestrator/tunnel_manager.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/tunnel_manager.py), and [node_agent/node_cli_agent.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/node_agent/node_cli_agent.py):
+Implemented in [orchestrator/main.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/main.py), [orchestrator/tunnel_manager.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/tunnel_manager.py), and [node_agent/node_cli_agent.py](node_agent/node_cli_agent.py):
 
 1. **HMAC-SHA256 Node Pairing (`POST /v1/nodes/pair`)**:
    - Generates `node_id = "node-" + secrets.token_hex(4)` and a 24-byte cryptographic `nonce`.
