@@ -46,7 +46,7 @@ flowchart TD
 
 ## 2. Large Language Models (LLMs) Used & Determinism Architecture
 
-OFFDOCK restricts LLM usage strictly to **structured proposal generation** across three bounded control-plane call sites. All LLM calls are routed through an OpenAI-compatible JSON-Schema inference client ([orchestrator/agents/llm_client.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/llm_client.py) and [manager/graph/client.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/client.py)).
+OFFDOCK restricts LLM usage strictly to **structured proposal generation** across three bounded control-plane call sites. All LLM calls are routed through an OpenAI-compatible JSON-Schema inference client ([orchestrator/agents/llm_client.py](orchestrator/agents/llm_client.py) and [manager/graph/client.py](manager/graph/client.py)).
 
 ### 2.1 Configured Model Matrix
 
@@ -59,9 +59,9 @@ OFFDOCK restricts LLM usage strictly to **structured proposal generation** acros
 ### 2.2 Strict LLM Guardrails & Why LLMs Never Make Policy Decisions
 
 1. **Hardware-Enforced JSON Schema Output (`response_format`)**:
-   Every request in [orchestrator/agents/llm_client.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/llm_client.py) enforces `response_format: {"type": "json_schema", "json_schema": {"name": "offdock_result", "schema": ...}}` with a 90-second timeout.
+   Every request in [orchestrator/agents/llm_client.py](orchestrator/agents/llm_client.py) enforces `response_format: {"type": "json_schema", "json_schema": {"name": "offdock_result", "schema": ...}}` with a 90-second timeout.
 2. **Closed-World Pydantic Validation (`extra="forbid", strict=True`)**:
-   In [manager/graph/client.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/client.py), raw model output is parsed against either the target Pydantic contract (`ExecutionPlan`, `ContainerizationResult`, `RecoveryDecision`) or the refusal contract (`AgentError`). Any extraneous key, type coercion, or schema deviation immediately raises a validation error.
+   In [manager/graph/client.py](manager/graph/client.py), raw model output is parsed against either the target Pydantic contract (`ExecutionPlan`, `ContainerizationResult`, `RecoveryDecision`) or the refusal contract (`AgentError`). Any extraneous key, type coercion, or schema deviation immediately raises a validation error.
 3. **First-Class Refusal Contract (`AgentError`)**:
    Instead of guessing missing commands or fabricating base images, every system prompt ([prompts/planner.txt](prompts/planner.txt), [prompts/containerizer.txt](prompts/containerizer.txt), [prompts/recovery.txt](prompts/recovery.txt)) instructs the LLM to emit an `AgentError` (`error: "missing_evidence" | "invalid_proposal" | "unrepairable"`, `reason`, `missing_facts[]`) whenever repository facts are insufficient.
 4. **Separation of Proposal vs. Policy**:
@@ -144,7 +144,7 @@ Because page-faulting raw memory across Wi-Fi incurs a $100,000\times$ slowdown,
 
 $$T_{\text{remote\_exec}} + T_{\text{dispatch\_rpc}} < T_{\text{local\_swap\_exec}}$$
 
-To keep $T_{\text{dispatch\_rpc}}$ negligible, heartbeats are capped strictly below **$1024\text{ bytes}$** (`len(raw.encode()) >= 1024` raises `ValueError` in [orchestrator/main.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/main.py#L188-L189)).
+To keep $T_{\text{dispatch\_rpc}}$ negligible, heartbeats are capped strictly below **$1024\text{ bytes}$** (`len(raw.encode()) >= 1024` raises `ValueError` in [orchestrator/main.py](orchestrator/main.py#L188-L189)).
 
 ---
 
@@ -168,7 +168,7 @@ Given a directed dependency graph $G = (V, E)$ where $(u, v) \in E$ means task $
 ---
 
 ### 4.3 LangGraph `StateGraph` + `Send()` Event-Driven Parallel Fan-Out
-Implemented in [manager/graph/workflow.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/manager/graph/workflow.py) and driven by [orchestrator/graph.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/graph.py):
+Implemented in [manager/graph/workflow.py](manager/graph/workflow.py) and driven by [orchestrator/graph.py](orchestrator/graph.py):
 
 Rather than blocking an entire wave on its slowest task (bulk-synchronous barrier stall), OFFDOCK re-evaluates the LangGraph `StateGraph` on `asyncio.FIRST_COMPLETED`:
 
@@ -179,7 +179,7 @@ For every $v$ satisfying $\text{Ready}(v)$, the conditional router emits `Send("
 ---
 
 ### 4.4 Deterministic Atomic RAM Allocator & Multi-Factor Spread Score
-Implemented in [orchestrator/allocator.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/allocator.py):
+Implemented in [orchestrator/allocator.py](orchestrator/allocator.py):
 
 All capacity updates, reservations, and releases execute inside a single `asyncio.Lock()` mutex so 20+ simultaneous `Send()` branches cannot double-book the same physical RAM.
 
@@ -227,7 +227,7 @@ $$R_{\text{next}} = \min\Big(4096\text{ MB},\; \lceil 1.5 \cdot R_{\text{current
 ---
 
 ### 4.7 Content-Addressable SHA-256 Redis 5-Namespace Cache & Stream Fan-In
-Implemented in [orchestrator/agents/memory.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/agents/memory.py) and [shared/redis_layer.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/shared/redis_layer.py):
+Implemented in [orchestrator/agents/memory.py](orchestrator/agents/memory.py) and [shared/redis_layer.py](shared/redis_layer.py):
 
 Every cache key is derived from the canonical, key-sorted JSON representation of its inputs:
 
@@ -247,7 +247,7 @@ $$K(\text{namespace}, x) = \texttt{prefix}(\text{namespace}) \,\Vert\, \text{SHA
 ---
 
 ### 4.8 Cryptographic Node Pairing, Hardened Sandbox & Reverse Tunnel Proxy
-Implemented in [orchestrator/main.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/main.py), [orchestrator/tunnel_manager.py](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/orchestrator/tunnel_manager.py), and [node_agent/node_cli_agent.py](node_agent/node_cli_agent.py):
+Implemented in [orchestrator/main.py](orchestrator/main.py), [orchestrator/tunnel_manager.py](orchestrator/tunnel_manager.py), and [node_agent/node_cli_agent.py](node_agent/node_cli_agent.py):
 
 1. **HMAC-SHA256 Node Pairing (`POST /v1/nodes/pair`)**:
    - Generates `node_id = "node-" + secrets.token_hex(4)` and a 24-byte cryptographic `nonce`.
@@ -320,4 +320,4 @@ uvicorn orchestrator.main:app --host 0.0.0.0 --port 8000 --ws-ping-interval 20 -
 ```
 - `GET /healthz` returns `{"status": "ok"}` even with empty credentials.
 - Pair a peer worker via `POST /v1/nodes/pair` (with `Authorization: Bearer <ADMIN_DASHBOARD_KEY>`) and run the generated `node_cli_agent.py` join command on any Docker-capable machine.
-- Submit multi-repo jobs via `POST /v1/jobs`, stream live container logs via `GET /v1/jobs/{job_id}/stream`, and monitor real-time cluster telemetry over `WS /ws/cluster` or through [rammesh_orchestrator_console.tsx](file:///c:/Users/Shrestha%20Ranjan/Desktop/SatHack%20Frontend/rammesh_orchestrator_console.tsx).
+- Submit multi-repo jobs via `POST /v1/jobs`, stream live container logs via `GET /v1/jobs/{job_id}/stream`, and monitor real-time cluster telemetry over `WS /ws/cluster` or through [rammesh_orchestrator_console.tsx](rammesh_orchestrator_console.tsx).
