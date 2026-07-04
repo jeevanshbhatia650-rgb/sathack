@@ -321,3 +321,18 @@ uvicorn orchestrator.main:app --host 0.0.0.0 --port 8000 --ws-ping-interval 20 -
 - `GET /healthz` returns `{"status": "ok"}` even with empty credentials.
 - Pair a peer worker via `POST /v1/nodes/pair` (with `Authorization: Bearer <ADMIN_DASHBOARD_KEY>`) and run the generated `node_cli_agent.py` join command on any Docker-capable machine.
 - Submit multi-repo jobs via `POST /v1/jobs`, stream live container logs via `GET /v1/jobs/{job_id}/stream`, and monitor real-time cluster telemetry over `WS /ws/cluster` or through [rammesh_orchestrator_console.tsx](rammesh_orchestrator_console.tsx).
+
+## Repository Structure
+
+| Path | Role |
+|---|---|
+| `orchestrator/` | Control-plane API, repo scanner, allocator, tunnel manager, and agent orchestration |
+| `manager/` | LangGraph workflow, containerizer, planner, and recovery nodes |
+| `node_agent/` | Outbound sandboxed worker CLI agent |
+| `offdock-sandbox-node/` | Sandboxed execution runtime for remote nodes |
+| `prompts/` | System prompts for planner, containerizer, and recovery agents |
+| `contracts/` | JSON schemas for wire contracts (`plan`, `containerization`, `recovery`, `error`) |
+| `shared/` | Shared Redis state and utilities |
+| `docs/` | Detailed design docs for planning, dispatch, builds, recovery, and acceptance |
+| `examples/` | Sample execution plan payloads |
+| `tests/` | Automated unit and contract verification suite |
